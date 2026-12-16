@@ -473,6 +473,12 @@ body.gate .rise{opacity:0!important;transform:translateY(18px)!important}
 @keyframes twb{50%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.tw-caret{animation:none}.gt,.gh,.gs{animation:none!important}}
 </style>
+<meta name="theme-color" content="#000000"><meta name="description" content="@volyo: Valorant sensitivity, gear and links."><meta property="og:type" content="website"><meta property="og:title" content="@volyo"><meta property="og:description" content="Valorant sensitivity, gear and links.">
+<style id="polish2">
+.card .link{overflow:hidden}
+.card .link::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.12) 50%,transparent 65%);transform:translateX(-120%)}
+.card .link:hover::before{transform:translateX(120%);transition:transform .9s cubic-bezier(.3,.6,.2,1)}
+</style>
 </head>
 <body class="gate">
 <div id="gate" role="button" tabindex="0" aria-label="Click to enter"><i class="gs"></i><div class="gt">Click</div><div class="gh">Sound on</div></div>
@@ -3684,6 +3690,29 @@ addEventListener("keydown",function(e){
  if(e.key==="Enter"||e.key===" "||e.code==="Space"){e.preventDefault();enter()}
 },true);
 try{g.focus({preventScroll:true})}catch(_){}
+})();
+</script>
+<script id="polish-js">
+(function(){
+try{var av=document.querySelector(".av");if(av&&av.src){var l=document.createElement("link");l.rel="icon";l.href=av.src;document.head.appendChild(l)}}catch(e){}
+if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+/* numbers count up the first time the setup page opens */
+var items=[];
+[].forEach.call(document.querySelectorAll(".xd0 .dc b,.xd0 .tri b,.xb"),function(el){
+ var n=el.firstChild;if(!n||n.nodeType!==3)return;
+ var t=n.nodeValue.trim(),v=parseFloat(t);if(isNaN(v))return;
+ var d=(t.split(".")[1]||"").length;items.push({n:n,v:v,d:d});n.nodeValue=(0).toFixed(d);
+});
+var played=false;
+function play(){
+ if(played)return;played=true;var t0=performance.now()+650,D=1500;
+ (function f(now){
+  var p=Math.max(0,Math.min(1,(now-t0)/D)),e=p>=1?1:1-Math.pow(2,-10*p);
+  items.forEach(function(it){it.n.nodeValue=(it.v*e).toFixed(it.d)});
+  if(p<1)requestAnimationFrame(f);
+ })(performance.now());
+}
+new MutationObserver(function(){if(document.body.classList.contains("p2"))play()}).observe(document.body,{attributes:true,attributeFilter:["class"]});
 })();
 </script>
 </body>
