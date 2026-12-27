@@ -84,6 +84,11 @@ small{color:var(--mu);font-size:12px}
 .dots button.on{height:24px;background:#fff}
 h2{font:800 clamp(52px,10vw,104px)/.9 var(--hd);letter-spacing:-.055em}
 h3{font:800 22px var(--hd);letter-spacing:-.02em;margin:40px 0 14px}
+.g{padding:17px 19px;display:block;transition:transform .3s,background .3s}
+a.g:hover{transform:translateY(-4px);background:rgba(255,255,255,.2)}
+.g small{display:block}
+.g b{display:block;margin:3px 0 2px}
+.g span{color:var(--mu);font-size:13px}
 .toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,30px);opacity:0;padding:10px 18px;border-radius:99px;background:#fff;color:#181818;font-weight:600;transition:.4s;z-index:9;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media(max-width:560px){
@@ -333,6 +338,7 @@ body.cur-on :is(input:not([type=range]):not([type=checkbox]):not([type=file]):no
 .lc h4{font:600 10.5px var(--bd);letter-spacing:.16em;text-transform:uppercase;color:var(--mu)}
 .lc:last-child{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
 .lc:last-child h4{grid-column:span 2}
+@keyframes xf{from{left:0}to{left:100%}}
 .xx{position:absolute;top:16px;right:16px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.12);cursor:pointer}
 /* mono */
 html,dialog,:modal{filter:grayscale(1)!important}
@@ -620,6 +626,10 @@ body.p2::after{opacity:0}
 /* page 2 while the 3D setup is on its way */
 #setup{pointer-events:none}
 #p2.shown #setup{pointer-events:auto}
+#pv{position:absolute;inset:0;overflow:hidden;background:#000}
+#pv img{position:absolute;left:50%;top:50%;width:auto;max-width:none;user-select:none;pointer-events:none}
+/* the same shade as under the title of the setup */
+#pv::after{content:"";position:absolute;inset:0;background:radial-gradient(130% 95% at 50% 40%,transparent 45%,rgba(0,0,0,.6) 100%),linear-gradient(0deg,rgba(0,0,0,.75),transparent 50%)}
 #ld{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;text-align:center;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
 body.p2 #p2:not(.ready) #ld{opacity:1;visibility:visible;transition:opacity .7s .5s}
 #ld p{font:500 10px var(--bd);letter-spacing:.26em;text-indent:.26em;text-transform:uppercase;color:rgba(255,255,255,.45)}
@@ -628,6 +638,10 @@ body.p2 #p2:not(.ready) #ld{opacity:1;visibility:visible;transition:opacity .7s 
 #ld button,#ld .lde{display:none}
 #ld button{height:38px;padding:0 20px;border-radius:99px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#ececec;font:600 13px var(--bd);cursor:pointer;transition:background .2s}
 #ld button:hover{background:rgba(255,255,255,.12)}
+/* over the picture: at the bottom, where the title comes */
+#p2.still #ld{place-content:end center;padding-bottom:max(17vh,calc(150px + env(safe-area-inset-bottom,0px)))}
+body.p2 #p2.still:not(.ready) #ld{transition:opacity .6s .35s}
+#p2.still #ld p{color:rgba(255,255,255,.7)}
 #p2.failed .ldt,#p2.failed .ldl{display:none}
 #p2.failed #ld button,#p2.failed #ld .lde{display:block}
 /* where the volume belongs to the device, the sliders would do nothing */
@@ -667,7 +681,7 @@ body.p2 #p2:not(.ready) #ld{opacity:1;visibility:visible;transition:opacity .7s 
   </div>
   <button class="hint" id="hint">Scroll for more<svg viewBox="0 0 24 24"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></svg></button>
 </section>
-<section class="pg pgx" id="p2" aria-label="My setup"><iframe id="setup" title="My setup, interactive 3D" allow="fullscreen; clipboard-write"></iframe>
+<section class="pg pgx" id="p2" aria-label="My setup"><div id="pv" aria-hidden="true"><img alt="" decoding="async" fetchpriority="low" draggable="false"></div><iframe id="setup" title="My setup, interactive 3D" allow="fullscreen; clipboard-write"></iframe>
   <div id="ld"><p class="ldl">Loading setup</p><div class="ldt" role="progressbar" aria-label="Loading the setup" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="ldb"></i></div><p class="lde">Couldn’t load the setup</p><button id="ldr">Try again</button></div>
 </section>
 
@@ -1220,39 +1234,117 @@ try{g.focus({preventScroll:true})}catch(_){}
 </script>
 <script id="js-setup">
 /* ===== page 2 = the interactive setup (3D showcase + tool) =====
-   Its code and data are one compressed file, assets/setup.bin, downloaded with a low priority once the bio is on screen and
-   unpacked while it arrives, in a worker. The setup lives in a same-origin frame, so its styles and scripts never touch the bio.
-   It is built in the background, waits fully warmed up, and plays its opening only when the visitor arrives on this page. */
+   Its code and shapes are one compressed file, assets/setup.bin, downloaded with a low priority once the bio is on screen and
+   unpacked piece by piece while it arrives, in a worker: the code comes first, then the shapes in the order in which the desk is
+   built, so the building goes on at the same time as the download. The setup lives in a same-origin frame, so its styles and
+   scripts never touch the bio. It waits fully warmed up, and plays its opening only when the visitor arrives on this page.
+   assets/more.bin (product photos, large versions of two prints) follows once the setup is ready. */
 /* runs in the worker (or in the page, where workers are not allowed) */
 function setupUnpack(){
  var LIB="";
- function join(r,tick){var P=[],n=0;return (function next(){return r.read().then(function(x){if(x.done){var o=new Uint8Array(n),p=0;P.forEach(function(c){o.set(c,p);p+=c.length});return o}P.push(x.value);n+=x.value.length;if(tick)tick(n);return next()})})()}
+ /* The shapes of the setup, packed for a slow connection: the triangles are walked from neighbour to neighbour, each new corner is
+   guessed from the triangle before it, and only the small error of the guess is stored, with an adaptive arithmetic code.
+   u: bytes; G: [[corners, triangles, quantised steps, normals (0 none, 1 three bytes, 2 octahedral, 3 three shorts), side, sx, sy, sz, lists...]]
+   gives, for each group, [positions Uint16, triangles Uint16, normals or null, lists of corners...] */
+function meshDecode(u,G){
+ var p=0,R=0xffffffff,C=0,i;for(i=0;i<4;i++)C=(C<<8|u[p++])>>>0;
+ function mk(n){var a=new Uint16Array(n*2);a.fill(32768);return a}
+ function bit(a,k){k*=2;var x=(R>>>16)*((a[k]+a[k+1])>>>1)>>>0,b;if(x<65536)x=65536;
+  if(C<x){R=x;a[k]+=(65535-a[k])>>4;a[k+1]+=(65535-a[k+1])>>7;b=0}else{C=C-x>>>0;R=R-x>>>0;a[k]-=a[k]>>4;a[k+1]-=a[k+1]>>7;b=1}
+  while(R<16777216){R=R*256>>>0;C=(C<<8|u[p++])>>>0}return b}
+ function raw(n){var v=0;while(n--){R=R>>>1;var b=C>=R?1:0;if(b)C=C-R>>>0;v=v*2+b;while(R<16777216){R=R*256>>>0;C=(C<<8|u[p++])>>>0}}return v}
+ /* a number: its length first (with what the lengths before it were), then its two highest digits, then the rest */
+ function num(M,c){var l=1,k,b=c*32;for(k=0;k<5;k++)l=l*2+bit(M.l,b+l);l-=32;M.last=l;if(l<2)return l;
+  var v=2+bit(M.h,l*4);if(l>2){v=v*2+bit(M.h,l*4+(v&1)+1);if(l>3)v=v*Math.pow(2,l-3)+raw(l-3)}return v}
+ function model(n){return{l:mk(n*32),h:mk(80),last:0}}
+ function sg(v){return v&1?-(v+1)/2:v/2}
+ var ops=mk(6*6*6*8),mv=model(16),mp=[model(20),model(20),model(20)],mn=[model(20),model(20),model(20)],ml=model(20),fl=mk(4),lp=[0,0,0],ln=[0,0,0],out=[];
+ for(var g=0;g<G.length;g++){
+  var H=G[g],nv=H[0],nt=H[1],q=H[2],P=new Int32Array(nv*3),I=new Uint16Array(nt*3),n=0,t=0;
+  /* the open edges, as rings: V corner, N next, L previous, O the corner on the other side, A alive */
+  var cap=nt*3+8,V=new Int32Array(cap),N=new Int32Array(cap),L=new Int32Array(cap),O=new Int32Array(cap),A=new Uint8Array(cap),m=0,S=[],c1=0,c2=0;
+  var corner=function(a,b,c){for(var k=0;k<3;k++){var M=mp[k],x=a<0?0:c<0?P[a*3+k]:P[a*3+k]+P[b*3+k]-P[c*3+k];x+=sg(num(M,lp[k]));lp[k]=lp[k]+M.last+1>>1;P[n*3+k]=x}return n++};
+  while(t<nt){
+   if(!S.length){/* a piece that touches none of the others so far */
+    var T=[0,0,0];for(var k=0;k<3;k++)T[k]=bit(fl,k)?n-1-num(mv,1):corner(k?T[k-1]:n-1,0,-1);
+    I[t*3]=T[0];I[t*3+1]=T[1];I[t*3+2]=T[2];t++;
+    for(k=0;k<3;k++){V[m+k]=T[k];N[m+k]=m+(k+1)%3;L[m+k]=m+(k+2)%3;O[m+k]=T[(k+2)%3];A[m+k]=1}S.push(m+2,m+1,m);m+=3;c1=c2=0;continue}
+   var e=S.pop();if(!A[e])continue;
+   var x=N[e],y=L[e],a=V[e],w=V[x],cx=(c1*6+c2)*8,o=1;o=o*2+bit(ops,cx+o);o=o*2+bit(ops,cx+o);o=o*2+bit(ops,cx+o);o-=8;c1=c2;c2=o;
+   if(o===4){A[e]=0;continue}
+   var z,oe=O[e];
+   if(o===0)z=corner(a,w,oe);else if(o===1||o===3)z=V[N[x]];else if(o===2)z=V[y];else z=n-1-num(mv,0);
+   I[t*3]=w;I[t*3+1]=a;I[t*3+2]=z;t++;
+   if(o===0||o===5){V[m]=z;N[m]=x;L[m]=e;O[m]=a;A[m]=1;L[x]=m;N[e]=m;O[e]=w;S.push(m,e);m++}
+   else if(o===1){A[x]=0;N[e]=N[x];L[N[x]]=e;O[e]=w;S.push(e)}
+   else if(o===2){A[e]=0;N[y]=x;L[x]=y;O[y]=a;S.push(y)}
+   else{A[e]=A[x]=A[y]=0;var y1=L[y],x1=N[x];N[y1]=x1;L[x1]=y1}}
+  while(n<nv)corner(n-1,0,-1);
+  var nor=null,F=H[3];
+  if(F){/* normals: guessed from the shape itself */
+   var E=new Float64Array(nv*3),sx=H[5],sy=H[6],sz=H[7],D=H[4],j;
+   for(j=0;j<nt*3;j+=3){var A3=I[j]*3,B3=I[j+1]*3,C3=I[j+2]*3,ux=(P[B3]-P[A3])*sx,uy=(P[B3+1]-P[A3+1])*sy,uz=(P[B3+2]-P[A3+2])*sz,vx=(P[C3]-P[A3])*sx,vy=(P[C3+1]-P[A3+1])*sy,vz=(P[C3+2]-P[A3+2])*sz,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    E[A3]+=nx;E[A3+1]+=ny;E[A3+2]+=nz;E[B3]+=nx;E[B3+1]+=ny;E[B3+2]+=nz;E[C3]+=nx;E[C3+1]+=ny;E[C3+2]+=nz}
+   nor=F===1?new Int8Array(nv*3):new Int16Array(nv*(F===2?2:3));
+   for(j=0;j<nv;j++){var gx=E[j*3],gy=E[j*3+1],gz=E[j*3+2],l=(F===2?Math.abs(gx)+Math.abs(gy)+Math.abs(gz):Math.sqrt(gx*gx+gy*gy+gz*gz))||1;gx*=D/l;gy*=D/l;gz*=D/l;
+    var r=function(k,g,s){var M=mn[k],d=sg(num(M,ln[k]));ln[k]=ln[k]+M.last+1>>1;return Math.floor(g*s+.5)+d};
+    if(F===1){nor[j*3]=r(0,gx,127);nor[j*3+1]=r(1,gy,127);nor[j*3+2]=r(2,gz,127)}
+    else if(F===3){nor[j*3]=r(0,gx,2047)*16;nor[j*3+1]=r(1,gy,2047)*16;nor[j*3+2]=r(2,gz,2047)*16}
+    else{if(gz<0){var ax=gx;gx=(1-Math.abs(gy))*(ax<0?-1:1);gy=(1-Math.abs(ax))*(gy<0?-1:1)}nor[j*2]=Math.floor(r(0,gx,1023)*32767/1023+.5);nor[j*2+1]=Math.floor(r(1,gy,1023)*32767/1023+.5)}}}
+  var Q=new Uint16Array(nv*3);for(i=0;i<nv*3;i++)Q[i]=q===65535?P[i]:Math.floor(P[i]*65535/q+.5);
+  var res=[Q,I,nor];
+  for(i=8;i<H.length;i++){var U=new Uint16Array(H[i]),pv=0;for(j=0;j<U.length;j++){pv+=sg(num(ml,Math.min(19,ml.last)));U[j]=pv}res.push(U)}
+  out.push(res)}
+ return out}
  function native(){try{return new DecompressionStream("deflate-raw")}catch(e){return null}}
  /* older browsers: a small library does it, once everything has arrived (fflate, MIT License, Copyright 2023 Arjun Barrett) */
  function library(u){return new Promise(function(ok,no){if(self.__inflate)return ok(self.__inflate(u));
   if(typeof importScripts==="function"){importScripts(LIB);return ok(self.__inflate(u))}
   var s=document.createElement("script");s.src=LIB;s.onload=function(){ok(self.__inflate(u))};s.onerror=no;document.head.appendChild(s)})}
- function split(o){
-  var hl=(o[0]|o[1]<<8|o[2]<<16|o[3]<<24)>>>0,H=JSON.parse(new TextDecoder().decode(o.subarray(4,4+hl))),p=4+hl,b=[],m=[];
-  H.forEach(function(h){var L=h[0],f=h[1],s=h[2],r=new Uint8Array(L),j;
-   if(!f)r.set(o.subarray(p,p+L));else{var c=L>>1,a=new Uint16Array(r.buffer),q=p+c,v;for(j=0;j<c;j++){v=o[p+j]|o[q+j]<<8;if(f===2)v=(v>>>1)^-(v&1);a[j]=j<s?v:v+a[j-s]}}
-   p+=L;b.push(r);m.push(h[3])});
-  return{b:b,m:m,h:new TextDecoder().decode(o.subarray(p)).split("\x01")}}
- /* q: {url, lib} or {data, lib}. tick(bytes received) */
- return function(q,tick){LIB=q.lib;
+ function drain(r,f){return r.read().then(function(x){if(x.done)return;f(x.value);return drain(r,f)})}
+ function whole(r,tick){var P=[],n=0;return drain(r,function(c){P.push(c);n+=c.length;tick(n)}).then(function(){var o=new Uint8Array(n),p=0;P.forEach(function(c){o.set(c,p);p+=c.length});return o})}
+ /* takes the unpacked bytes as they come and gives each segment as soon as it is complete */
+ function reader(emit){var o=new Uint8Array(65536),n=0,p=0,S=null,k=0;
+  function part(s,u){
+   if(s.t==="h")return emit({h:new TextDecoder().decode(u).split("\x01")});
+   var i=[],b=[],q=0,m=null;
+   if(s.t==="g"){meshDecode(u,s.G).forEach(function(d,j){var P=d[0],a;if(s.x.indexOf(j)>=0)for(a=0;a<P.length;a++)P[a]^=32768;
+     [P,d[1],d[2]].concat(d.slice(3)).forEach(function(v,z){if(v){i.push(s.i[j][z]);b.push(new Uint8Array(v.buffer))}})})}
+   else s.i.forEach(function(id,j){var L=s.n[j],r=new Uint8Array(L);
+     if(s.t==="b"||L%2)r.set(u.subarray(q,q+L));else{for(var a=new Uint16Array(r.buffer),c=L>>1,v=0,j2=0;j2<c;j2++){var z=u[q+j2]|u[q+c+j2]<<8;v+=(z>>>1)^-(z&1);a[j2]=v}}
+     q+=L;i.push(id);b.push(r)});
+   emit({i:i,b:b,m:s.m||null,k:s.k||0,p:s.t==="b"?1:0})}
+  return{add:function(c){if(n+c.length>o.length){var x=new Uint8Array(Math.max(n+c.length,o.length*2));x.set(o.subarray(0,n));o=x}o.set(c,n);n+=c.length;
+    if(!S){if(n<4)return;var l=(o[0]|o[1]<<8|o[2]<<16|o[3]<<24)>>>0;if(n<4+l)return;S=JSON.parse(new TextDecoder().decode(o.subarray(4,4+l))).s;p=4+l}
+    while(k<S.length&&n-p>=S[k].l){part(S[k],o.subarray(p,p+S[k].l));p+=S[k++].l}},
+   end:function(){if(!S||k<S.length)throw new Error("the file is not complete")}}}
+ /* q: {url, lib} or {data, lib}. tick(bytes received), emit(a segment) */
+ return function(q,tick,emit){LIB=q.lib;
   return (q.data?Promise.resolve(new Response(q.data)):fetch(q.url,{priority:q.now?"auto":"low"})).then(function(r){
    if(!r.ok||!r.body)throw new Error("HTTP "+r.status);
-   var d=native();if(!d)return join(r.body.getReader(),tick).then(library);
+   var R=reader(emit),d=native();if(!d)return whole(r.body.getReader(),tick).then(library).then(function(u){R.add(u);R.end()});
    var n=0,count=new TransformStream({transform:function(c,k){n+=c.length;tick(n);k.enqueue(c)}});
-   return join(r.body.pipeThrough(count).pipeThrough(d).getReader())}).then(split)}}
+   return drain(r.body.pipeThrough(count).pipeThrough(d).getReader(),R.add).then(R.end)})}}
 
 (function(){
 window.__bioHost=1;
-var SRC="assets/setup.bin?v=fecfb8b7",SIZE=5233801;
+var SRC="assets/setup.bin?v=465eab29",SIZE=2347445,MORE="assets/more.bin?v=bf45ec5d";
 var b=document.body,sec=document.getElementById("p2"),fr=document.getElementById("setup"),bar=document.getElementById("ldb"),pct=bar.parentNode;
-var loaded=false,ready=false,shown=false,onP2=false,tPause=0,tBg=0,lastIn=0,lastDown=-1200,lastNav=-800;
+var loaded=false,ready=false,shown=false,waited=false,onP2=false,tPause=0,tBg=0,lastIn=0,lastDown=-1200,lastNav=-800;
 function W(){try{return fr.contentWindow}catch(e){return null}}
 function call(n,a){var w=W();try{if(w&&typeof w[n]==="function")return w[n](a)}catch(e){}}
+
+/* ---------- a still picture of the finished desk, shown at once to a visitor who arrives before the 3D is ready ----------
+   It is laid exactly where the 3D view will be: same angle, and a size that follows the distance of its camera, which depends on the
+   shape of the screen. The picture reaches further than the screen on every side. A setup changed by its visitor (day light) has none */
+var pv=document.getElementById("pv"),pi=pv.firstElementChild,still=true;
+try{var vs=JSON.parse(localStorage.getItem("setup-viewer-6"));if(vs&&vs.nv>=2&&vs.room&&vs.room!=="night")still=false}catch(e){}
+function place(){var w=sec.clientWidth||innerWidth,h=sec.clientHeight||innerHeight,a=w/h,mob=w<=600&&h>w,land=matchMedia("(pointer:coarse)").matches&&h<=480&&w>h,tall=a<1.15,
+  r=mob?344.8/a+32.6:land?648/a+49.6:1.47*(Math.max(388.1/a,231.4)+20),H=h*(tall?778:380)/r*1.25,n=tall?"assets/setup-tall.webp":"assets/setup-wide.webp",sb=0;
+ if(mob&&window.__sab)sb=window.__sab()[2]||0;
+ if(pi.getAttribute("src")!==n)pi.src=n;pi.style.height=H.toFixed(1)+"px";pi.style.transform="translate(-50%,-50%) translate("+(land?w*.196:0).toFixed(1)+"px,"+(mob?-84-sb/2:0).toFixed(1)+"px)"}
+function unstill(){still=false;removeEventListener("resize",place);pv.remove()}
+if(still){sec.classList.add("still");addEventListener("resize",place)}else unstill();
 
 /* ---------- how far it is: a third for the download, the rest for the building ---------- */
 var pD=0,pB=0,pS=-1;
@@ -1260,42 +1352,64 @@ function progress(){var p=Math.max(.02,Math.min(1,pD*.3+pB*.7)),n=Math.round(p*1
 window.__bioProg=function(p){pB=Math.max(pB,p);progress()};
 
 /* ---------- download and unpacking ---------- */
-var busy=false,tries=0,again=0;
+/* b, m: the buffers and their types; k: the last batch of shapes that is there; f, g: the pictures of the second file */
+var dat=window.__setupDat={b:[],m:[],k:0,f:{},g:{}},busy=false,tries=0,again=0,scripts=null;
 function abs(u){return new URL(u,document.baseURI).href}
-function get(now){if(busy||loaded)return;busy=true;clearTimeout(again);sec.classList.remove("failed");
- var local=location.protocol==="file:",w=null,url="",idle=0,over=false;
+/* one download: seg is called with each segment, then done or fail once */
+function load(src,off,now,tick,seg,done,fail){
+ var w=null,url="",idle=0,over=false;
  function stop(){over=true;clearTimeout(idle);if(w)w.terminate();if(url)URL.revokeObjectURL(url)}
- function got(d){if(over)return;stop();busy=false;pD=1;progress();build(d)}
- function fail(e){if(over)return;stop();busy=false;tries++;
-  /* three quiet tries, then the page says so and offers to try again */
-  if(tries%3)again=setTimeout(function(){get(now)},1500*(tries%3));else{console.warn("setup:",e&&e.message||e);sec.classList.add("failed")}}
- function alive(){clearTimeout(idle);idle=setTimeout(function(){fail("timeout")},25000)}
- function tick(n){alive();pD=Math.min(1,n/SIZE);progress()}
+ function end(){if(over)return;stop();done()}
+ function bad(e){if(over)return;stop();fail(e)}
+ function alive(){clearTimeout(idle);idle=setTimeout(function(){bad("timeout")},25000)}
+ function count(n){alive();if(tick)tick(n)}
+ function give(d){if(!over)seg(d)}
  function run(data){alive();
-  var q={url:abs(SRC),lib:abs("assets/inflate.js"),now:!!now,data:data||null};
-  function here(){setTimeout(function(){setupUnpack()(q,tick).then(got,fail)},0)}
-  try{url=URL.createObjectURL(new Blob(["var F=("+setupUnpack+")();onmessage=function(e){var l=0;F(e.data,function(n){var t=performance.now();if(t-l>60){l=t;postMessage({n:n})}}).then(function(d){postMessage({d:d},d.b.map(function(x){return x.buffer}))},function(x){postMessage({e:String(x&&x.message||x)})})}"],{type:"text/javascript"}));
+  var q={url:abs(src),lib:abs("assets/inflate.js"),now:!!now,data:data||null};
+  function here(){setTimeout(function(){setupUnpack()(q,count,give).then(end,bad)},0)}
+  try{url=URL.createObjectURL(new Blob(["var F=("+setupUnpack+")();onmessage=function(e){var l=0;F(e.data,function(n){var t=performance.now();if(t-l>60){l=t;postMessage({n:n})}},function(d){postMessage({d:d},d.b?d.b.map(function(x){return x.buffer}):[])}).then(function(){postMessage({z:1})},function(x){postMessage({e:String(x&&x.message||x)})})}"],{type:"text/javascript"}));
    w=new Worker(url)}catch(e){w=null;return here()}
-  w.onmessage=function(e){var m=e.data;if(m.n)tick(m.n);else if(m.d)got(m.d);else fail(m.e)};
+  w.onmessage=function(e){var m=e.data;if(m.n)count(m.n);else if(m.d){alive();give(m.d)}else if(m.z)end();else bad(m.e)};
   w.onerror=function(e){e.preventDefault&&e.preventDefault();if(over)return;w.terminate();w=null;here()};
   w.postMessage(q)}
- if(!local)return run();
+ if(location.protocol!=="file:")return run();
  /* index.html opened from the disk: browsers do not let a page read a file next to it, but they do let it run a script */
- var s=document.createElement("script");s.src="assets/setup-offline.js";s.onerror=function(){fail("assets/setup-offline.js is missing")};
+ alive();var s=document.createElement("script");s.src=off;s.onerror=function(){s.remove();bad(off+" is missing")};
  s.onload=function(){var t=window.__setupPk||"";window.__setupPk="";s.remove();var x=atob(t),n=x.length,u=new Uint8Array(n);for(var i=0;i<n;i++)u[i]=x.charCodeAt(i);run(u)};document.head.appendChild(s)}
+function get(now){if(busy||loaded)return;busy=true;clearTimeout(again);sec.classList.remove("failed");
+ load(SRC,"assets/setup-offline.js",now,function(n){pD=Math.max(pD,Math.min(1,n/SIZE));progress()},function(d){
+  if(d.h)return build(d.h);
+  d.i.forEach(function(n,j){if(!dat.b[n]){dat.b[n]=d.b[j];if(d.m)dat.m[n]=d.m[j]}});dat.k=Math.max(dat.k,d.k);if(d.p&&scripts)scripts()
+ },function(){busy=false;loaded=true;pD=1;progress()},function(e){busy=false;tries++;
+  /* three quiet tries, then the page says so and offers to try again */
+  if(tries%3)again=setTimeout(function(){get(now)},1500*(tries%3));else{console.warn("setup:",e&&e.message||e);sec.classList.add("failed")}})}
+/* the second file: nothing waits for it, and a failure stays silent */
+function more(n){load(MORE,"assets/more-offline.js",false,null,function(d){d.i.forEach(function(k,j){dat.f[k]=d.b[j];dat.g[k]=d.m[j]})},function(){call("__datMore")},function(){if(n<4)setTimeout(function(){more(n+1)},4000*n)})}
 document.getElementById("ldr").onclick=function(){get(true)};
 addEventListener("online",function(){if(sec.classList.contains("failed"))get(onP2)});
 
-/* ---------- the frame: its scripts are added one per slot once its page is there, so none of these steps is long ---------- */
-function build(d){if(loaded)return;loaded=true;var h=d.h;window.__setupDat={b:d.b,m:d.m};d=null;
+/* ---------- the frame: its scripts are added one per slot once its page is there, so none of these steps is long.
+   The library (the first one) does not need the data; the next ones wait for the pictures ---------- */
+var built=false;
+function build(h){if(built)return;built=true;
  fr.addEventListener("load",function(){var i=1;(function next(){if(i>=h.length)return;
+  if(i>1&&!dat.b[516]){scripts=function(){scripts=null;next()};return}
   window.__bioSlot(false).then(function(){var u=URL.createObjectURL(new Blob([h[i]],{type:"text/javascript"})),D=fr.contentDocument,s=D.createElement("script");h[i++]="";
    /* given as a file, a script is read outside of the page's own thread */
    s.onload=s.onerror=function(){URL.revokeObjectURL(u);next()};s.src=u;D.body.appendChild(s)})})()},{once:true});
  var ft=document.getElementById("ft").textContent.replace(/400 700/g,"400 600");fr.srcdoc=h[0].replace("/*FT*/",function(){return ft})}
 window.__bioRush=function(){return onP2&&!ready};
-function show(){if(shown||!ready)return;shown=true;sec.classList.add("shown");call("__embShow");if(performance.now()-lastNav>450)focusIn()}
-window.__setupReady=function(){ready=true;pB=1;progress();sec.classList.add("ready");if(onP2)show();else call("__embPause",true)};
+window.__bioStill=function(){return onP2&&!ready&&still};
+/* ready before the visitor: the setup plays its opening. Ready while they were looking at the picture: the 3D view simply takes its place */
+function show(){if(shown||!ready)return;shown=true;var w=still&&waited;
+ /* without WebGL there is no 3D view: the picture stays, behind the message that says so */
+ try{var no=W().document.getElementById("nogl");if(no){if(still)no.style.cssText="display:grid;place-items:end center;padding:0 24px 17vh;box-sizing:border-box;color:rgba(255,255,255,.75)";call("__embShow",w);sec.classList.add("shown");return}}catch(e){}
+ if(!w&&still)unstill();call("__embShow",w);
+ function on(){sec.classList.add("shown");if(performance.now()-lastNav>450)focusIn()}
+ if(!w)return on();
+ requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(on,30)})});setTimeout(unstill,2500)}
+window.__setupReady=function(){ready=true;pB=1;progress();sec.classList.add("ready");if(onP2)show();else call("__embPause",true);setTimeout(function(){more(1)},onP2?1500:200)};
+if(still)setTimeout(place,0);
 /* the edges of the screen that a phone keeps for itself, for the setup page */
 var sbx=document.createElement("div");sbx.style.cssText="position:fixed;left:0;bottom:0;width:0;height:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);visibility:hidden;pointer-events:none";b.appendChild(sbx);
 window.__sab=function(){var c=getComputedStyle(sbx);return [c.paddingTop,c.paddingRight,c.paddingBottom,c.paddingLeft].map(parseFloat)};
@@ -1305,9 +1419,10 @@ function focusIn(){if(!onP2||!shown)return;try{fr.focus({preventScroll:true});va
 function sync(){
  var p=b.classList.contains("p2");if(p===onP2)return;onP2=p;lastNav=performance.now();clearTimeout(tPause);clearTimeout(tBg);
  if(p){
+  if(!ready)waited=true;
   get(true);call("__embPause",false);show();
   /* once the slide has finished, the shader background under the setup can rest */
-  tBg=setTimeout(function(){if(onP2&&shown&&window.__bgPause)window.__bgPause(true)},1100);
+  tBg=setTimeout(function(){if(onP2&&(shown||still)&&window.__bgPause)window.__bgPause(true)},1100);
   setTimeout(focusIn,450);
  }else{
   if(window.__bgPause)window.__bgPause(false);
